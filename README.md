@@ -151,32 +151,6 @@ We independently validate RA-MD on `sklearn.datasets.load_breast_cancer` using d
 
 ---
 
-## Reproducing Paper Experiments (Tables 1–4)
-
-Download the four benchmark datasets and place them in `data/`:
-
-| Dataset | Source | Filename |
-|---|---|---|
-| Adult | [UCI Repository](https://archive.ics.uci.edu/ml/datasets/adult) | `data/adult.csv` |
-| HELOC | [FICO Challenge](https://community.fico.com/s/explainable-machine-learning-challenge) | `data/heloc_dataset_v1.csv` |
-| Give Me Some Credit | [Kaggle](https://www.kaggle.com/c/GiveMeSomeCredit) | `data/cs-training.csv` |
-| COMPAS | [ProPublica GitHub](https://github.com/propublica/compas-analysis) | `data/compas-scores-two-years.csv` |
-
-```bash
-# Reproduce Tables 1–4 (all datasets × Model-3/5/8)
-python run_experiments.py --dataset all --device cuda
-
-# Single run
-python run_experiments.py --dataset adult --model_layers 3 --device cuda
-
-# Ablation study (Fig. 6): w/o KFD vs w/o RA-MD vs full model
-python run_ablation.py --dataset adult --model_layers 3 --device cuda
-
-# Hyperparameter sensitivity (Fig. 5)
-python run_sensitivity.py --dataset heloc --model_layers 3 --device cuda
-```
-
----
 
 ## Code Structure
 
@@ -200,24 +174,24 @@ run_ablation.py           # Paper Fig. 6
 run_sensitivity.py        # Paper Fig. 5
 ```
 
-### Paper → Code Mapping
-
-| Paper component | File | Function |
-|---|---|---|
-| Algorithm 1 | `ramd/kfd.py` | `select_informative_layers` |
-| Algorithm 2 | `ramd/ramd.py` | `build_ramd` |
-| Eq. (5) Sinkhorn OT | `ramd/wasserstein.py` | `sinkhorn` |
-| Eq. (8) RA-MD distance | `ramd/ramd.py` | `ramd_distance` |
-| Eq. (9) Target class (Strategy 1) | `ramd/target_selection.py` | `select_target_strategy1` |
-| Eq. (10–11) Target class (Strategy 2) | `ramd/target_selection.py` | `select_target_strategy2` |
-| Eq. (12) Stage 1 optimization | `ramd/optimization.py` | `stage1_optimize` |
-| Eq. (13–14) Stage 2 optimization | `ramd/optimization.py` | `stage2_optimize` |
-
----
 
 ## Implementation Note
 
+### Numerical stability
+
 When hidden layer dimension exceeds the number of training samples (e.g., 256 neurons with 455 samples), the full covariance matrix Σ becomes near-singular and its inverse diverges. We replace the full inverse with a **diagonal approximation** — per-neuron variance inverse clamped to ≥ 1.0 — which is numerically stable and preserves the essential structure of the metric. This detail is not discussed in the paper but is necessary for correct behavior on datasets with moderate sample sizes.
+
+### On comparing with paper results (Tables 1–4)
+
+The quantitative results in the Case Study above are obtained on `breast_cancer` (a sklearn built-in dataset), whereas the paper reports results on Adult, HELOC, Give Me Some Credit, and COMPAS. **Direct numerical comparison is not meaningful** because the datasets differ in dimensionality, class balance, and feature scale. The purpose of the Case Study is to verify that the method's core properties — on-manifold CE generation (LOF ≈ 1) and reliable class flip — hold on an independent dataset with default hyperparameters.
+
+### Hyperparameter sensitivity
+
+The paper's own sensitivity analysis (Fig. 5) shows that performance is non-monotonic with respect to several hyperparameters, particularly `γ` (gradient sensitivity) and `η` (covariance balance). The default values (λ₀ = μ₀ = 1.5, α = ρ = β = γ = 0.2, η = 0.5) reported in the paper sit in a stable region but are **not universally optimal** — the paper recommends a ±20% grid search for new datasets. Users should expect some metric variation when applying RA-MD to a new domain without tuning, and should treat the default configuration as a starting point rather than a guaranteed optimum.
+
+### Baseline comparisons
+
+This repository does not include implementation of the baseline methods (WACH, DiCE, GS, Revise, DPMDCE, MOC, COUNTGEN, S-CFE). To reproduce Tables 1–4 with full baseline comparisons, please refer to the respective original repositories for each baseline.
 
 ---
 
